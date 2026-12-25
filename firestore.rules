@@ -1,0 +1,348 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == '26cs3339@amceducation.in' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isFaculty() {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'faculty';
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'collegeId', 'department', 'role', 'photoUrl', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['student', 'faculty', 'admin']
+        && isOptString(data, 'collegeId', 40)
+        && isOptString(data, 'department', 80)
+        && isOptString(data, 'photoUrl', 512)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserContact(data) {
+      return data.keys().hasAll(['email', 'preferredContact', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'phone', 'preferredContact', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.preferredContact in ['email', 'in-app']
+        && isOptString(data, 'phone', 40)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidItem(data) {
+      return data.keys().hasAll(['ownerId', 'ownerName', 'itemName', 'category', 'description', 'itemType', 'location', 'incidentDate', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'ownerName', 'itemName', 'category', 'description', 'itemType', 'location', 'incidentDate', 'incidentTime', 'condition', 'color', 'distinguishingFeatures', 'imageUrl', 'status', 'qrCodeValue', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.itemName is string && data.itemName.size() >= 2 && data.itemName.size() <= 120
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 1500
+        && data.itemType in ['Lost', 'Found']
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 120
+        && data.incidentDate is string && data.incidentDate.size() >= 4 && data.incidentDate.size() <= 32
+        && data.status in ['Open', 'Matched', 'Claim Pending', 'Recovered', 'Flagged']
+        && isOptString(data, 'incidentTime', 32)
+        && isOptString(data, 'condition', 60)
+        && isOptString(data, 'color', 40)
+        && isOptString(data, 'distinguishingFeatures', 500)
+        && isOptString(data, 'imageUrl', 512)
+        && isOptString(data, 'qrCodeValue', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClaim(data) {
+      return data.keys().hasAll(['itemId', 'itemName', 'itemOwnerId', 'claimantId', 'claimantName', 'proofDescription', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['itemId', 'itemName', 'itemOwnerId', 'claimantId', 'claimantName', 'claimantEmail', 'proofDescription', 'identificationDetails', 'status', 'adminRemarks', 'decisionScore', 'decisionSummary', 'createdAt', 'updatedAt'])
+        && isValidId(data.itemId)
+        && isValidId(data.itemOwnerId)
+        && isValidId(data.claimantId)
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120
+        && data.claimantName is string && data.claimantName.size() >= 1 && data.claimantName.size() <= 100
+        && isOptString(data, 'claimantEmail', 160)
+        && data.proofDescription is string && data.proofDescription.size() >= 10 && data.proofDescription.size() <= 1500
+        && isOptString(data, 'identificationDetails', 800)
+        && data.status in ['Pending', 'Approved', 'Rejected']
+        && isOptString(data, 'adminRemarks', 600)
+        && (!('decisionScore' in data) || (data.decisionScore is number && data.decisionScore >= 0 && data.decisionScore <= 100))
+        && isOptString(data, 'decisionSummary', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll(['lostItemId', 'foundItemId', 'lostOwnerId', 'foundOwnerId', 'matchScore', 'status', 'createdAt'])
+        && data.keys().hasOnly(['lostItemId', 'foundItemId', 'lostOwnerId', 'foundOwnerId', 'lostItemName', 'foundItemName', 'foundLocation', 'foundDate', 'foundImageUrl', 'matchScore', 'matchReason', 'status', 'createdAt'])
+        && isValidId(data.lostItemId)
+        && isValidId(data.foundItemId)
+        && isValidId(data.lostOwnerId)
+        && isValidId(data.foundOwnerId)
+        && data.matchScore is number && data.matchScore >= 0 && data.matchScore <= 100
+        && data.status in ['Suggested', 'Reviewed', 'Dismissed']
+        && isOptString(data, 'lostItemName', 120)
+        && isOptString(data, 'foundItemName', 120)
+        && isOptString(data, 'foundLocation', 120)
+        && isOptString(data, 'foundDate', 32)
+        && isOptString(data, 'foundImageUrl', 512)
+        && isOptString(data, 'matchReason', 400)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'message', 'type', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'title', 'message', 'type', 'relatedItemId', 'isRead', 'createdAt'])
+        && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.type in ['match', 'claim', 'status', 'system']
+        && isOptString(data, 'relatedItemId', 128)
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'createdAt'])
+        && data.keys().hasOnly(['name', 'description', 'createdAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 50
+        && isOptString(data, 'description', 200)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFlag(data) {
+      return data.keys().hasAll(['itemId', 'itemName', 'reporterId', 'reason', 'status', 'createdAt'])
+        && data.keys().hasOnly(['itemId', 'itemName', 'reporterId', 'reason', 'status', 'createdAt'])
+        && isValidId(data.itemId)
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120
+        && isValidId(data.reporterId)
+        && data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 500
+        && data.status in ['Open', 'Resolved']
+        && data.createdAt is timestamp;
+    }
+
+    // Connection test doc
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admin sentinel documents
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // System metadata sentinel (seed guard)
+    match /system/{docId} {
+      allow get: if isValidId(docId);
+      allow create, update: if isValidId(docId) && isAdmin() && incoming().keys().hasOnly(['seeded', 'seededAt', 'updatedBy']);
+    }
+
+    // Users public profiles (strictly owner or admin for PII safety)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin() || isFaculty());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role in ['student', 'faculty'] || (incoming().role == 'admin' && isAdmin()));
+      allow update: if isValidId(userId) && isVerified()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'collegeId', 'department', 'photoUrl', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Strictly isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow create, update: if isValidId(userId) && isValidId(docId) && isVerified() && (isOwner(userId) || isAdmin())
+          && isValidUserContact(incoming())
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // Lost & Found item reports (public catalog, authenticated writes)
+    match /items/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isValidId(itemId) && isVerified()
+        && isValidItem(incoming())
+        && (incoming().ownerId == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().status == 'Open' || isAdmin());
+      allow update: if isValidId(itemId) && isVerified()
+        && isValidItem(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().status != 'Recovered' && (
+            (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['itemName', 'category', 'description', 'location', 'incidentDate', 'incidentTime', 'condition', 'color', 'distinguishingFeatures', 'imageUrl', 'updatedAt'])) ||
+            (isFaculty() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && incoming().status in ['Open', 'Matched', 'Claim Pending', 'Flagged']) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && incoming().status in ['Matched', 'Claim Pending', 'Flagged'])
+          ))
+        );
+      allow delete: if isValidId(itemId) && isVerified() && (isAdmin() || isOwner(existing().ownerId));
+    }
+
+    // Ownership claims (private proof strictly restricted to claimant, item owner, faculty, admin)
+    match /claims/{claimId} {
+      allow get: if isValidId(claimId) && isSignedIn() && (
+        existing().claimantId == request.auth.uid ||
+        existing().itemOwnerId == request.auth.uid ||
+        isAdmin() ||
+        isFaculty()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.claimantId == request.auth.uid ||
+        resource.data.itemOwnerId == request.auth.uid ||
+        isAdmin() ||
+        isFaculty()
+      );
+      allow create: if isValidId(claimId) && isVerified()
+        && isValidClaim(incoming())
+        && incoming().claimantId == request.auth.uid
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/items/$(incoming().itemId));
+      allow update: if isValidId(claimId) && isVerified()
+        && isValidClaim(incoming())
+        && incoming().itemId == existing().itemId
+        && incoming().claimantId == existing().claimantId
+        && incoming().itemOwnerId == existing().itemOwnerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isFaculty() && existing().status == 'Pending' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminRemarks', 'updatedAt']))
+        );
+      allow delete: if isValidId(claimId) && isAdmin();
+    }
+
+    // Matches (visible to item owners, faculty, admin)
+    match /matches/{matchId} {
+      allow get: if isValidId(matchId) && isSignedIn() && (
+        existing().lostOwnerId == request.auth.uid ||
+        existing().foundOwnerId == request.auth.uid ||
+        isAdmin() ||
+        isFaculty()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.lostOwnerId == request.auth.uid ||
+        resource.data.foundOwnerId == request.auth.uid ||
+        isAdmin() ||
+        isFaculty()
+      );
+      allow create: if isValidId(matchId) && isVerified()
+        && isValidMatch(incoming())
+        && incoming().createdAt == request.time
+        && (incoming().lostOwnerId == request.auth.uid || incoming().foundOwnerId == request.auth.uid || isAdmin())
+        && exists(/databases/$(database)/documents/items/$(incoming().lostItemId))
+        && exists(/databases/$(database)/documents/items/$(incoming().foundItemId));
+      allow update: if isValidId(matchId) && isVerified()
+        && isValidMatch(incoming())
+        && incoming().lostItemId == existing().lostItemId
+        && incoming().foundItemId == existing().foundItemId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          ((existing().lostOwnerId == request.auth.uid || existing().foundOwnerId == request.auth.uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+        );
+      allow delete: if isValidId(matchId) && isAdmin();
+    }
+
+    // Notifications (strictly user-scoped)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notificationId) && isVerified()
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isVerified()
+        && isValidNotification(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']))
+        );
+      allow delete: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Categories (public read, admin write)
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming()) && incoming().createdAt == request.time;
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // Suspicious listing flags (creator/admin read, authenticated create, admin resolve)
+    match /flags/{flagId} {
+      allow get: if isValidId(flagId) && isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow create: if isValidId(flagId) && isVerified()
+        && isValidFlag(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'Open'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/items/$(incoming().itemId));
+      allow update: if isValidId(flagId) && isAdmin() && isValidFlag(incoming())
+        && incoming().itemId == existing().itemId
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(flagId) && isAdmin();
+    }
+  }
+}

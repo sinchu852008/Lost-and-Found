@@ -1,0 +1,6 @@
+{
+  "name": "CampusFind",
+  "description": "Smart Lost and Found Management System for a College Campus with real-time reporting, intelligent matching, claim verification, QR identification, and Google Workspace integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

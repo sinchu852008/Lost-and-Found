@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public campus member profile without private contact PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "collegeId": { "type": "string", "maxLength": 40 },
+        "department": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["student", "faculty", "admin"] },
+        "photoUrl": { "type": "string", "maxLength": 512 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Strictly isolated PII contact information for a campus member.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "preferredContact": { "type": "string", "enum": ["email", "in-app"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "preferredContact", "updatedAt"]
+    },
+    "ItemReport": {
+      "title": "ItemReport",
+      "description": "A lost or found campus item listing.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "itemName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "itemType": { "type": "string", "enum": ["Lost", "Found"] },
+        "location": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "incidentDate": { "type": "string", "maxLength": 32 },
+        "incidentTime": { "type": "string", "maxLength": 32 },
+        "condition": { "type": "string", "maxLength": 60 },
+        "color": { "type": "string", "maxLength": 40 },
+        "distinguishingFeatures": { "type": "string", "maxLength": 500 },
+        "imageUrl": { "type": "string", "maxLength": 512 },
+        "status": { "type": "string", "enum": ["Open", "Matched", "Claim Pending", "Recovered", "Flagged"] },
+        "qrCodeValue": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "itemName", "category", "description", "itemType", "location", "incidentDate", "status", "createdAt", "updatedAt"]
+    },
+    "ClaimRequest": {
+      "title": "ClaimRequest",
+      "description": "A private ownership claim submitted by a campus user for an item.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "maxLength": 120 },
+        "itemOwnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimantId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimantName": { "type": "string", "maxLength": 100 },
+        "claimantEmail": { "type": "string", "maxLength": 160 },
+        "proofDescription": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "identificationDetails": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected"] },
+        "adminRemarks": { "type": "string", "maxLength": 600 },
+        "decisionScore": { "type": "number" },
+        "decisionSummary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "itemName", "itemOwnerId", "claimantId", "claimantName", "proofDescription", "status", "createdAt", "updatedAt"]
+    },
+    "ItemMatch": {
+      "title": "ItemMatch",
+      "description": "A calculated match pair linking a Lost item and a Found item.",
+      "type": "object",
+      "properties": {
+        "lostItemId": { "type": "string", "maxLength": 128 },
+        "foundItemId": { "type": "string", "maxLength": 128 },
+        "lostOwnerId": { "type": "string", "maxLength": 128 },
+        "foundOwnerId": { "type": "string", "maxLength": 128 },
+        "lostItemName": { "type": "string", "maxLength": 120 },
+        "foundItemName": { "type": "string", "maxLength": 120 },
+        "foundLocation": { "type": "string", "maxLength": 120 },
+        "foundDate": { "type": "string", "maxLength": 32 },
+        "foundImageUrl": { "type": "string", "maxLength": 512 },
+        "matchScore": { "type": "number" },
+        "matchReason": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["Suggested", "Reviewed", "Dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lostItemId", "foundItemId", "lostOwnerId", "foundOwnerId", "matchScore", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification delivered to a specific campus member.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "enum": ["match", "claim", "status", "system"] },
+        "relatedItemId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "type", "isRead", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Campus item category managed by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "description": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdAt"]
+    },
+    "ItemFlag": {
+      "title": "ItemFlag",
+      "description": "Suspicious listing report submitted for admin review.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "maxLength": 128 },
+        "itemName": { "type": "string", "maxLength": 120 },
+        "reporterId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Open", "Resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "itemName", "reporterId", "reason", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Campus user public profiles without email/phone PII."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "UserPrivateContact" },
+      "description": "Strictly private email and phone contact details."
+    },
+    "/items/{itemId}": {
+      "schema": { "$ref": "ItemReport" },
+      "description": "Lost and found item listings across campus."
+    },
+    "/claims/{claimId}": {
+      "schema": { "$ref": "ClaimRequest" },
+      "description": "Private ownership proof claim requests."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "ItemMatch" },
+      "description": "Automated and AI-assisted lost-to-found item matches."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "Notification" },
+      "description": "In-app notifications per user."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "Category" },
+      "description": "Managed item categories."
+    },
+    "/flags/{flagId}": {
+      "schema": { "$ref": "ItemFlag" },
+      "description": "Suspicious listing reports."
+    }
+  }
+}
